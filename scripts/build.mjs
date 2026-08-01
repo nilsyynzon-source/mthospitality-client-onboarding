@@ -150,6 +150,14 @@ const ROOT_INDEX = `<!doctype html><html lang="en"><head><meta charset="utf-8"><
 mkdirSync(DIST, { recursive: true });
 writeFileSync(join(DIST, "index.html"), ROOT_INDEX);
 
+// Auth pages (login / change-password / reset) share the report stylesheet.
+for (const name of ["login", "change-password", "reset"]) {
+  const tpl = readFileSync(join(ROOT, "templates", `${name}.html`), "utf8");
+  const outDir = join(DIST, name);
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, "index.html"), tpl.replaceAll("{{STYLES}}", styles.trim()));
+}
+
 let built = 0;
 for (const client of clients) {
   const data = loadClientData(client.slug);

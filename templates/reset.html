@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Reset Password — Mountain Hospitality</title>
+<style>
+{{STYLES}}
+</style>
+</head>
+<body>
+<main class="auth-wrap">
+  <div class="auth-card">
+    <p class="overline auth-overline">Mountain Hospitality</p>
+
+    <section id="request">
+      <h1 class="auth-title">Reset your password</h1>
+      <p class="auth-sub">Enter the email you use for your owner page and we'll send you a reset link.</p>
+      <form id="fr" novalidate>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" required>
+        <p id="errR" class="form-error" hidden></p>
+        <button type="submit" class="btn" id="submitR">Email me a reset link</button>
+      </form>
+      <p id="sent" class="auth-sub" hidden>If that email has an owner page, a reset link is on its way. It expires in 30 minutes — check spam if you don't see it.</p>
+    </section>
+
+    <section id="choose" hidden>
+      <h1 class="auth-title">Choose a new password</h1>
+      <form id="fc" novalidate>
+        <label for="newPassword">New password <span class="hint">(at least 8 characters)</span></label>
+        <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="confirm">Confirm new password</label>
+        <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required>
+        <p id="errC" class="form-error" hidden></p>
+        <button type="submit" class="btn" id="submitC">Set new password</button>
+      </form>
+      <p id="done" class="auth-sub" hidden>Password updated! <a href="/login/">Sign in with your new password</a>.</p>
+    </section>
+  </div>
+  <p class="auth-links auth-foot"><a href="/login/">Back to sign in</a></p>
+</main>
+<script>
+const token = new URLSearchParams(location.search).get("token");
+if (token) {
+  document.getElementById("request").hidden = true;
+  document.getElementById("choose").hidden = false;
+}
+
+const fr = document.getElementById("fr");
+fr.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = document.getElementById("errR");
+  const btn = document.getElementById("submitR");
+  err.hidden = true;
+  btn.disabled = true;
+  try {
+    await fetch("/api/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: fr.email.value }),
+    });
+    fr.hidden = true;
+    document.getElementById("sent").hidden = false;
+  } catch {
+    err.textContent = "Couldn't reach the server — please try again.";
+    err.hidden = false;
+    btn.disabled = false;
+  }
+});
+
+const fc = document.getElementById("fc");
+fc.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = document.getElementById("errC");
+  const btn = document.getElementById("submitC");
+  err.hidden = true;
+  btn.disabled = true;
+  if (fc.newPassword.value !== fc.confirm.value) {
+    err.textContent = "Passwords don't match.";
+    err.hidden = false;
+    btn.disabled = false;
+    return;
+  }
+  try {
+    const res = await fetch("/api/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, newPassword: fc.newPassword.value }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      fc.hidden = true;
+      document.getElementById("done").hidden = false;
+      return;
+    }
+    err.textContent = data.error || "Something went wrong — please try again.";
+    err.hidden = false;
+  } catch {
+    err.textContent = "Couldn't reach the server — please try again.";
+    err.hidden = false;
+  }
+  btn.disabled = false;
+});
+</script>
+</body>
+</html>

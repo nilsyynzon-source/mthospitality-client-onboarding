@@ -1,51 +1,25 @@
-name: Build & deploy owner pages
+name: Scheduled data refresh
+
+# Hosting moved to Vercel (auth requires a server layer — see README).
+# Vercel's Git integration builds on every push; this workflow just triggers a
+# fresh Vercel build on a schedule so the Notion data stays current.
 
 on:
   workflow_dispatch:
   schedule:
-    # Every 6 hours — keeps the "last updated" stamp fresh without hammering Notion.
     - cron: "17 */6 * * *"
-  push:
-    branches: [main]
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
 
 jobs:
-  build-deploy:
+  trigger-vercel:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Fetch owner-visible tasks from Notion
-        # Skips gracefully (exit 0) until NOTION_TOKEN / TASKS_DB_ID secrets exist,
-        # in which case the build ships the sample data pages.
+      - name: Trigger Vercel deploy hook
         env:
-          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-          TASKS_DB_ID: ${{ secrets.TASKS_DB_ID }}
-        run: node scripts/fetch-tasks.mjs
-
-      - name: Build static pages
-        run: node scripts/build.mjs
-
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "VERCEL_DEPLOY_HOOK_URL secret not set — skipping (see README for setup)."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo "Vercel rebuild triggered."

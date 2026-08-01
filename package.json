@@ -5,6 +5,10 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "fetch": "node scripts/fetch-tasks.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "provision": "node scripts/provision-users.mjs",
+    "add-client": "node scripts/add-client.mjs",
+    "reset-user": "node scripts/reset-user.mjs",
+    "dev": "node scripts/build.mjs && node scripts/provision-users.mjs && node scripts/dev-server.mjs"
   }
 }

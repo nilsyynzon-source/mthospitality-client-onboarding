@@ -2,3 +2,5 @@ node_modules/
 dist/
 data/live/
 .env
+.kv-store.json
+.vercel/

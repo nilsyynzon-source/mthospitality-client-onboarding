@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "node scripts/fetch-tasks.mjs && node scripts/build.mjs && node scripts/provision-users.mjs",
+  "outputDirectory": "dist",
+  "framework": null
+}
