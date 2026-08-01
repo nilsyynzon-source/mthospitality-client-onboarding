@@ -4,11 +4,21 @@
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {
+    "build:app": "vite build",
     "fetch": "node scripts/fetch-tasks.mjs",
-    "build": "node scripts/build.mjs",
+    "build": "npm run build:app && node scripts/build.mjs",
     "provision": "node scripts/provision-users.mjs",
     "add-client": "node scripts/add-client.mjs",
     "reset-user": "node scripts/reset-user.mjs",
-    "dev": "node scripts/build.mjs && node scripts/provision-users.mjs && node scripts/dev-server.mjs"
+    "dev": "npm run build:app && node scripts/build.mjs && node scripts/provision-users.mjs && node scripts/dev-server.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "framer-motion": "^11.11.17"
+  },
+  "devDependencies": {
+    "vite": "^5.4.11",
+    "@vitejs/plugin-react": "^4.3.4"
   }
 }

@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Local server that mirrors the Vercel setup without the Vercel CLI:
-// serves dist/, mounts the api/ handlers, and applies the same gate logic as
-// middleware.js (using the local file KV store).
+// serves dist/ (including the Vite-built dist/_app/ React bundles), mounts
+// the api/ handlers, and applies the same gate logic as middleware.js (using
+// the local file KV store).
 //
-//   node scripts/build.mjs && node scripts/provision-users.mjs && node scripts/dev-server.mjs
+//   npm run dev
+//   (= npm run build:app && node scripts/build.mjs && node scripts/provision-users.mjs && node scripts/dev-server.mjs)
 
 import http from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
@@ -25,6 +27,7 @@ const api = {
   "/api/change-password": (await import("../api/change-password.js")).default,
   "/api/forgot-password": (await import("../api/forgot-password.js")).default,
   "/api/reset-password": (await import("../api/reset-password.js")).default,
+  "/api/whoami": (await import("../api/whoami.js")).default,
 };
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".ico": "image/x-icon" };

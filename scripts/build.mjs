@@ -1,17 +1,27 @@
 #!/usr/bin/env node
-// Renders one self-contained owner-facing progress page per client into
-// dist/<slug>-<publicSuffix>/index.html, from data/live/ (if fetched) or
-// data/sample/ otherwise.
+// Renders the site into dist/:
+//  - one React-powered owner journey page per client, at dist/<slug>-<publicSuffix>/
+//  - the React staff-training journey at dist/training/
+//  - the plain static admin/login/change-password/reset pages (unchanged)
+//
+// The React bundles are built separately by Vite (npm run build:app, which
+// must run BEFORE this script — see package.json/vercel.json) into
+// dist/_app/; this script reads dist/_app/.vite/manifest.json to find the
+// hashed asset filenames for each entry and injects <script>/<link> tags
+// into the two journey HTML shells.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildOwnerStages } from "../lib/ownerStages.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
 
-const template = readFileSync(join(ROOT, "templates", "page.html"), "utf8");
-const styles = readFileSync(join(ROOT, "templates", "style.css"), "utf8");
+const theme = readFileSync(join(ROOT, "templates", "theme.css"), "utf8");
+const baseStyles = readFileSync(join(ROOT, "templates", "style.css"), "utf8");
+const styles = `${theme}\n${baseStyles}`;
+
 const { phaseOrder, clients } = JSON.parse(readFileSync(join(ROOT, "clients.json"), "utf8"));
 
 const esc = (s) =>
@@ -21,22 +31,6 @@ const esc = (s) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-const isDone = (task) => /^(complete|done)/i.test(task.ownerStatus ?? "");
-
-function fmtDate(iso, opts = { month: "short", day: "numeric" }) {
-  if (!iso) return null;
-  const d = new Date(`${iso.slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return null;
-  return new Intl.DateTimeFormat("en-US", opts).format(d);
-}
-
-function statusChip(task) {
-  if (isDone(task)) return `<span class="status status-done">Complete</span>`;
-  const label = esc(task.ownerStatus || "Scheduled");
-  const cls = /progress/i.test(label) ? "status-inprogress" : "status-scheduled";
-  return `<span class="status ${cls}">${label}</span>`;
-}
-
 function loadClientData(slug) {
   for (const dir of ["live", "sample"]) {
     const path = join(ROOT, "data", dir, `${slug}.json`);
@@ -45,104 +39,63 @@ function loadClientData(slug) {
   return null;
 }
 
-function render(client, data) {
-  const tasks = data.tasks ?? [];
+// ---- Vite manifest lookup ----------------------------------------------
 
-  // Phase order from config, plus any unexpected phase names appended so no
-  // owner-visible task can silently vanish from the page.
-  const phases = [...phaseOrder];
-  for (const t of tasks) {
-    if (!phases.includes(t.phase)) phases.push(t.phase);
+const MANIFEST_PATH = join(DIST, "_app", ".vite", "manifest.json");
+
+function loadManifest() {
+  if (!existsSync(MANIFEST_PATH)) {
+    throw new Error(
+      `Missing ${MANIFEST_PATH} — run "npm run build:app" (vite build) before scripts/build.mjs. ` +
+        `See package.json's "build"/"dev" scripts and vercel.json's buildCommand for the expected order.`,
+    );
   }
-
-  const byPhase = new Map(phases.map((p) => [p, []]));
-  for (const t of tasks) byPhase.get(t.phase).push(t);
-
-  const doneCount = tasks.filter(isDone).length;
-  const overallPct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
-  const currentPhase = phases.find((p) => byPhase.get(p).some((t) => !isDone(t))) ?? null;
-
-  const phaseMeter = phases
-    .filter((p) => byPhase.get(p).length > 0)
-    .map((p) => {
-      const list = byPhase.get(p);
-      const done = list.filter(isDone).length;
-      const pct = Math.round((done / list.length) * 100);
-      const isCurrent = p === currentPhase;
-      const cls = isCurrent ? "current" : pct === 100 ? "complete" : "";
-      const chip = isCurrent ? ` <span class="chip chip-current">Current</span>` : "";
-      return [
-        `      <li class="${cls}">`,
-        `        <div class="phase-head"><span class="phase-name">${esc(p)}</span>${chip}<span class="phase-count">${done} of ${list.length}</span></div>`,
-        `        <div class="phase-track"><div class="phase-fill" style="width:${pct}%"></div></div>`,
-        `      </li>`,
-      ].join("\n");
-    })
-    .join("\n");
-
-  const openInCurrent = currentPhase
-    ? byPhase
-        .get(currentPhase)
-        .filter((t) => !isDone(t))
-        .sort((a, b) => (a.dateScheduled ?? "9999").localeCompare(b.dateScheduled ?? "9999"))
-    : [];
-  const happeningNow = openInCurrent.length
-    ? openInCurrent
-        .map((t) => {
-          const date = fmtDate(t.dateScheduled);
-          return `      <li><span class="task-title">${esc(t.title)}</span>${date ? `<span class="task-date">${date}</span>` : ""}${statusChip(t)}</li>`;
-        })
-        .join("\n")
-    : `      <li class="empty">Nothing open in this phase — onboarding is complete! 🎉</li>`;
-
-  const currentPhaseLine = currentPhase
-    ? `We're in the <strong>${esc(currentPhase)}</strong> phase.`
-    : "All phases are complete.";
-
-  // Prefer the first open task NOT already listed under "Happening now",
-  // so the two sections don't repeat each other; fall back to the nearest open task.
-  const openDated = tasks
-    .filter((t) => !isDone(t) && t.dateScheduled)
-    .sort((a, b) => a.dateScheduled.localeCompare(b.dateScheduled));
-  const nextTask = openDated.find((t) => !openInCurrent.includes(t)) ?? openDated[0];
-  const upNext = nextTask
-    ? `    <div class="next-item"><span class="next-date">${fmtDate(nextTask.dateScheduled, { month: "short", day: "numeric" })}</span><span class="task-title">${esc(nextTask.title)}</span></div>`
-    : `    <p class="empty">No upcoming scheduled items — we'll reach out with next steps.</p>`;
-
-  const recentDone = tasks
-    .filter(isDone)
-    .sort((a, b) => (b.dateScheduled ?? "").localeCompare(a.dateScheduled ?? ""))
-    .slice(0, 5);
-  const recentlyCompleted = recentDone.length
-    ? recentDone
-        .map((t) => {
-          const date = fmtDate(t.dateScheduled);
-          return `      <li><span class="check">✓</span><span class="task-title">${esc(t.title)}</span>${date ? `<span class="task-date">${date}</span>` : ""}</li>`;
-        })
-        .join("\n")
-    : `      <li class="empty">Completed items will appear here as we go.</li>`;
-
-  const lastUpdated = new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "America/New_York",
-  }).format(new Date(data.generatedAt ?? Date.now()));
-
-  return template
-    .replaceAll("{{STYLES}}", styles.trim())
-    .replaceAll("{{PROPERTY_NAME}}", esc(client.name))
-    .replaceAll("{{START_DATE}}", fmtDate(client.startDate, { month: "long", day: "numeric", year: "numeric" }) ?? "")
-    .replaceAll("{{OVERALL_PCT}}", String(overallPct))
-    .replaceAll("{{PHASE_METER}}", phaseMeter)
-    .replaceAll("{{CURRENT_PHASE_LINE}}", currentPhaseLine)
-    .replaceAll("{{HAPPENING_NOW}}", happeningNow)
-    .replaceAll("{{UP_NEXT}}", upNext)
-    .replaceAll("{{RECENTLY_COMPLETED}}", recentlyCompleted)
-    .replaceAll("{{CONTACT_LABEL}}", esc(client.contact?.label ?? "Reach us any time:"))
-    .replaceAll("{{CONTACT_PHONE}}", esc(client.contact?.phone ?? ""))
-    .replaceAll("{{CONTACT_EMAIL}}", esc(client.contact?.email ?? ""))
-    .replaceAll("{{LAST_UPDATED}}", `${lastUpdated} ET`);
+  return JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
 }
+
+// Vite keys manifest entries by their source path relative to the project
+// root. Falls back to scanning for a matching entry chunk name in case that
+// assumption ever breaks in a future Vite version, and throws a clear error
+// rather than silently shipping a page with no JS.
+function resolveEntry(manifest, srcPath, chunkName) {
+  const direct = manifest[srcPath];
+  if (direct) return direct;
+  const found = Object.values(manifest).find((e) => e.isEntry && (e.src === srcPath || e.name === chunkName));
+  if (found) return found;
+  throw new Error(
+    `Could not find "${srcPath}" (entry "${chunkName}") in ${MANIFEST_PATH}. ` +
+      `Manifest keys: ${Object.keys(manifest).join(", ")}`,
+  );
+}
+
+// An entry's own manifest record only lists CSS that entry's own module
+// directly pulled in — CSS imported by a shared chunk (e.g. both journeys
+// import the same TrainingJourney chunk, which is where journey.css lives)
+// is attached to that chunk's manifest record instead, reachable via
+// entry.imports. Walk the import graph so no stylesheet gets silently
+// dropped.
+function collectCss(manifest, entry, seen = new Set()) {
+  const css = new Set(entry.css ?? []);
+  for (const importKey of entry.imports ?? []) {
+    if (seen.has(importKey)) continue;
+    seen.add(importKey);
+    const imported = manifest[importKey];
+    if (!imported) continue;
+    for (const file of collectCss(manifest, imported, seen)) css.add(file);
+  }
+  return css;
+}
+
+function assetTags(manifest, entry) {
+  const tags = [];
+  for (const cssFile of collectCss(manifest, entry)) {
+    tags.push(`<link rel="stylesheet" href="/_app/${cssFile}">`);
+  }
+  tags.push(`<script type="module" src="/_app/${entry.file}"></script>`);
+  return tags.join("\n");
+}
+
+// ---- output ---------------------------------------------------------------
 
 // Bare landing page so the site root reveals nothing about clients.
 const ROOT_INDEX = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Mountain Hospitality</title></head><body style="font-family:sans-serif;text-align:center;padding-top:20vh;color:#23402f"><h1>Mountain Hospitality</h1><p>Owner progress pages are shared by direct link.</p></body></html>\n`;
@@ -150,7 +103,7 @@ const ROOT_INDEX = `<!doctype html><html lang="en"><head><meta charset="utf-8"><
 mkdirSync(DIST, { recursive: true });
 writeFileSync(join(DIST, "index.html"), ROOT_INDEX);
 
-// Auth pages (login / change-password / reset) share the report stylesheet.
+// Auth pages (login / change-password / reset) — plain static, unchanged.
 for (const name of ["login", "change-password", "reset"]) {
   const tpl = readFileSync(join(ROOT, "templates", `${name}.html`), "utf8");
   const outDir = join(DIST, name);
@@ -158,7 +111,7 @@ for (const name of ["login", "change-password", "reset"]) {
   writeFileSync(join(outDir, "index.html"), tpl.replaceAll("{{STYLES}}", styles.trim()));
 }
 
-// Admin index — lists every property for accounts in clients.json's "admins".
+// Admin index — plain static, unchanged.
 {
   const adminTpl = readFileSync(join(ROOT, "templates", "admin.html"), "utf8");
   const rows = clients
@@ -179,17 +132,49 @@ for (const name of ["login", "change-password", "reset"]) {
   );
 }
 
-let built = 0;
-for (const client of clients) {
-  const data = loadClientData(client.slug);
-  if (!data) {
-    console.warn(`! ${client.slug}: no data in data/live/ or data/sample/, skipped.`);
-    continue;
+// React journey pages.
+const manifest = loadManifest();
+const ownerEntry = resolveEntry(manifest, "app/entry-owner.jsx", "owner");
+const trainingEntry = resolveEntry(manifest, "app/entry-training.jsx", "training");
+
+// Owner journey — one per client.
+{
+  const shellTpl = readFileSync(join(ROOT, "templates", "page.html"), "utf8");
+  const ownerAssetTags = assetTags(manifest, ownerEntry);
+  let built = 0;
+  for (const client of clients) {
+    const data = loadClientData(client.slug);
+    if (!data) {
+      console.warn(`! ${client.slug}: no data in data/live/ or data/sample/, skipped.`);
+      continue;
+    }
+    const { stages, overallPct, startDateLabel } = buildOwnerStages(client, data, phaseOrder);
+    const payload = {
+      propertyName: client.name,
+      startDateLabel,
+      overallPct,
+      stages,
+      contact: client.contact ?? {},
+    };
+    const html = shellTpl
+      .replaceAll("{{PROPERTY_NAME}}", esc(client.name))
+      .replaceAll("{{ASSET_TAGS}}", ownerAssetTags)
+      .replaceAll("{{JOURNEY_DATA_JSON}}", JSON.stringify(payload).replace(/</g, "\\u003c"));
+    const outDir = join(DIST, `${client.slug}-${client.publicSuffix}`);
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(join(outDir, "index.html"), html);
+    console.log(`- ${client.slug}: built dist/${client.slug}-${client.publicSuffix}/index.html (${data.source} data)`);
+    built++;
   }
-  const outDir = join(DIST, `${client.slug}-${client.publicSuffix}`);
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "index.html"), render(client, data));
-  console.log(`- ${client.slug}: built dist/${client.slug}-${client.publicSuffix}/index.html (${data.source} data)`);
-  built++;
+  console.log(`Owner journeys: ${built} page(s) built.`);
 }
-console.log(`Done — ${built} page(s) built.`);
+
+// Staff training journey — single admin-only page, static bundled content.
+{
+  const shellTpl = readFileSync(join(ROOT, "templates", "training.html"), "utf8");
+  const html = shellTpl.replaceAll("{{ASSET_TAGS}}", assetTags(manifest, trainingEntry));
+  const outDir = join(DIST, "training");
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, "index.html"), html);
+  console.log("Training journey: built dist/training/index.html.");
+}

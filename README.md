@@ -1,17 +1,23 @@
 # Mountain Hospitality — Owner Onboarding Progress Pages
 
-Branded, login-protected progress pages for property onboarding. One page per
-client, generated from the **master Tasks DB** in the Mountain Hospitality
-Notion workspace, refreshed automatically, and hosted on Vercel behind a
-per-owner login.
+Branded, login-protected, animated "journey" experiences for property
+onboarding and staff training. One journey per client, generated from the
+**master Tasks DB** in the Mountain Hospitality Notion workspace, refreshed
+automatically, and hosted on Vercel behind a per-owner login. A second,
+admin-only journey walks staff through Mountain Hospitality's operating SOPs.
 
 ## How it works
 
 ```
 Notion Tasks DB ──(fetch-tasks.mjs, owner-safe filter)──▶ data/live/<slug>.json
-clients.json + templates/ ──(build.mjs)──▶ dist/  (report per client + login/change/reset pages)
-provision-users.mjs ──▶ KV: one login per ownerEmail (starter password, must change)
-Vercel: middleware.js gate + api/ auth functions serve it all behind login
+                                                              │
+app/ (React + Framer Motion) ──vite build──▶ dist/_app/ (owner + training bundles, hashed + manifest)
+                                                              │
+clients.json + lib/ownerStages.mjs + templates/ ──(build.mjs)──▶ dist/
+   (owner journey per client, /training/, admin/login/change/reset pages)
+                                                              │
+provision-users.mjs ──▶ KV: one login per ownerEmail/admin (starter password, must change)
+Vercel: middleware.js gate + api/ auth functions (incl. /api/whoami) serve it all behind login
 GitHub Action (every 6h) ──▶ Vercel deploy hook ──▶ fresh Notion data
 ```
 
@@ -19,9 +25,26 @@ GitHub Action (every 6h) ──▶ Vercel deploy hook ──▶ fresh Notion dat
 starter password `123Password`, and the first login forces the owner to choose
 their own password before anything is shown. "Forgot your password?" sends a
 30-minute single-use reset link by email. Each owner can only ever open their
-own property's page. A separate `admins` list in `clients.json` holds emails
-that can open *every* property's page instead — see
-[Managing properties and owners](#managing-properties-and-owners).
+own property's journey. A separate `admins` list in `clients.json` holds
+emails that can open *every* property's journey plus the staff-only
+`/training/` journey — see [Managing properties and owners](#managing-properties-and-owners).
+
+**The two journeys:**
+- **Owner journey** (`/<slug>-<publicSuffix>/`) — one stage per onboarding
+  phase (`phaseOrder` in `clients.json`), built from the same task data the
+  old static report used. Section labels are unchanged: "Where things
+  stand," "Happening now," "Up next," "Recently completed." When an admin
+  opens it, a "Viewing as admin" banner appears (real owners never see it).
+- **Staff training journey** (`/training/`, admin-only) — 17 modules of
+  **placeholder** SOP content (booking systems, guest support SLAs,
+  escalation matrix, etc.). Nothing like this existed in the repo or the
+  connected Notion workspace when it was built, so treat it as a draft to
+  review, not an approved SOP — it's marked as such on the page itself.
+
+Both journeys are one React component library (`app/journey/`) fed by a
+shared `Stage` data contract (`app/journey/stageShape.js`) — the owner
+adapter (`lib/ownerStages.mjs`) and the training content
+(`app/content/trainingStages.js`) are the only two things that differ.
 
 Design guardrails (decided during the onboarding-tracker design work — do not undo):
 
@@ -45,15 +68,25 @@ Design guardrails (decided during the onboarding-tracker design work — do not 
 | Path | Purpose |
 | --- | --- |
 | `clients.json` | Client roster: slug, URL suffix, `ownerEmail` (login), Notion project ID, contact block, phase order, plus a top-level `admins` list. |
+| `app/journey/` | The 12+1 shared React components (`TrainingJourney`, `JourneyStage`, `JourneyNavigation`, `JourneyProgress`, `AnimatedTrail`, `StageNode`, `ContentCard`, `ExpandableSection`, `DecisionMatrix`, `SystemsGrid`, `PromptCard`, `MobileStageControls`, `AdminBanner`) + `stageShape.js` (the `Stage` data contract) + `journey.css` + hand-rolled SVG illustrations. |
+| `app/entry-owner.jsx` / `app/entry-training.jsx` | Vite entry points — owner reads injected per-client JSON + calls `/api/whoami`; training uses the bundled placeholder content. |
+| `app/content/trainingStages.js` | The 17 placeholder training modules. |
+| `app/hooks/` | `usePrefersReducedMotion`, `useStageKeyboardNav`. |
+| `vite.config.js` | Builds both entries into `dist/_app/` with a manifest (`base: "/_app/"`), independent of the Node pipeline below. |
+| `lib/ownerStages.mjs` | Turns a client's task data into the shared `Stage[]` shape (5 stages, 1:1 with `phaseOrder`). |
 | `scripts/fetch-tasks.mjs` | Notion → `data/live/`, owner-safe fields only. Skips cleanly with no token. |
-| `scripts/build.mjs` | Renders reports + login/change-password/reset pages → `dist/`. |
-| `scripts/provision-users.mjs` | Creates missing logins (idempotent — never overwrites a changed password). |
+| `scripts/build.mjs` | Reads `dist/_app/.vite/manifest.json`, renders the owner + training journey shells, plus the plain static admin/login/change-password/reset pages → `dist/`. |
+| `scripts/provision-users.mjs` | Creates missing logins, owners and admins alike (idempotent — never overwrites a changed password). |
 | `scripts/add-client.mjs` | One-command duplication for a new property (see below). |
-| `scripts/reset-user.mjs` | Reset one owner to the starter password. |
-| `scripts/dev-server.mjs` | Local server mirroring the Vercel gate + API, no Vercel CLI needed. |
-| `middleware.js` + `lib/` | Edge gate: login wall, per-owner page isolation, forced first-login change. |
-| `api/` | login / logout / change-password / forgot-password / reset-password. |
+| `scripts/reset-user.mjs` | Reset one owner or admin to the starter password. |
+| `scripts/dev-server.mjs` | Local server mirroring the Vercel gate + API (incl. serving `dist/_app/`), no Vercel CLI needed. |
+| `middleware.js` + `lib/gate.mjs` | Edge gate: login wall, per-owner page isolation, `/training/` restricted to admins, forced first-login change. |
+| `api/` | login / logout / change-password / forgot-password / reset-password / **whoami** (tells the React app if the viewer is an admin, since it can't read the `HttpOnly` cookie itself). |
 | `.github/workflows/build-deploy.yml` | 6-hourly trigger of the Vercel deploy hook (data refresh). |
+
+> **First npm dependency this repo has ever had.** Everything else here is
+> zero-dependency Node scripts; `app/` is the one part that needs
+> `npm install` (React, React DOM, Framer Motion, Vite) before it'll build.
 
 ## Managing properties and owners
 
@@ -103,9 +136,10 @@ if you want the old login locked out.
 
 ### Add another admin
 
-Admins can open **every** property's page — useful for you/Chris to preview or
-QA a report without needing the owner's credentials. Append an email to the
-top-level `admins` array in `clients.json`:
+Admins can open **every** property's journey plus the staff-only
+`/training/` journey — useful for you/Chris to preview or QA without needing
+the owner's credentials. Append an email to the top-level `admins` array in
+`clients.json`:
 
 ```jsonc
 {
@@ -117,7 +151,9 @@ top-level `admins` array in `clients.json`:
 Commit and push. Same starter-password + forced-change flow as an owner login;
 after signing in and setting a password, an admin lands on `/admin/`, a page
 listing every property with a link and a badge showing whether it's on live
-Notion data and whether it has an owner registered yet.
+Notion data and whether it has an owner registered yet. Opening a property's
+journey as an admin shows a "Viewing as admin" banner the real owner never
+sees.
 
 ### Locked out, or need to reissue the starter password
 
@@ -130,15 +166,21 @@ next sign-in — works for owners and admins alike.
 
 ## Local development
 
-Node 20+, zero dependencies:
+Node 20+:
 
 ```bash
-npm run dev          # build + provision (local file KV) + serve on :3000
+npm install           # one-time — React, Framer Motion, Vite
+npm run dev            # build:app (vite) + build.mjs + provision (local file KV) + serve on :3000
 ```
 
-Sign in with any `ownerEmail` from `clients.json` and `123Password`. With no
-`RESEND_API_KEY` set, forgot-password returns the reset link in the API
-response/server log instead of emailing (dev only).
+Sign in with any `ownerEmail`/`admins` entry from `clients.json` and
+`123Password`. With no `RESEND_API_KEY` set, forgot-password returns the
+reset link in the API response/server log instead of emailing (dev only).
+
+There's no Vite dev server / HMR here on purpose — a raw `vite dev` server
+wouldn't know about the auth gate. Iterate by re-running `npm run dev` (or
+`npm run build:app -- --watch` in one terminal alongside `node scripts/build.mjs
+&& node scripts/dev-server.mjs` in another) and refreshing the browser.
 
 Test the Notion mapping without a token:
 
@@ -149,7 +191,9 @@ node scripts/fetch-tasks.mjs --from-fixture data/fixtures/notion-response.sample
 ## One-time production setup (Vercel)
 
 1. **Import the repo** at vercel.com → New Project (framework preset is picked
-   up from `vercel.json`; build output is `dist/`).
+   up from `vercel.json`; build output is `dist/`). Vercel runs `npm install`
+   automatically before `buildCommand` — nothing extra to configure for the
+   new React dependencies.
 2. **Storage**: in the project, add the **Upstash Redis** integration
    (Marketplace → Upstash, free tier). It sets `KV_REST_API_URL` /
    `KV_REST_API_TOKEN` automatically — make sure they're exposed to **build**

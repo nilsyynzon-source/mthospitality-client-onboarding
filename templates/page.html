@@ -5,77 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>{{PROPERTY_NAME}} — Onboarding Progress</title>
-<style>
-{{STYLES}}
-</style>
+{{ASSET_TAGS}}
 </head>
 <body>
-<main class="wrap">
-
-  <header class="hero">
-    <p class="overline">Mountain Hospitality</p>
-    <h1>{{PROPERTY_NAME}}</h1>
-    <p class="hero-sub">Onboarding progress &middot; started {{START_DATE}}</p>
-    <div class="hero-meter" role="img" aria-label="Overall onboarding {{OVERALL_PCT}} percent complete">
-      <div class="hero-track"><div class="hero-fill" style="width:{{OVERALL_PCT}}%"></div></div>
-      <p class="hero-pct">{{OVERALL_PCT}}% complete</p>
-    </div>
-  </header>
-
-  <section class="card">
-    <h2>Where things stand</h2>
-    <ul class="phases">
-{{PHASE_METER}}
-    </ul>
-  </section>
-
-  <section class="card">
-    <h2>Happening now</h2>
-    <p class="section-sub">{{CURRENT_PHASE_LINE}}</p>
-    <ul class="tasklist">
-{{HAPPENING_NOW}}
-    </ul>
-  </section>
-
-  <section class="card upnext">
-    <h2>Up next</h2>
-{{UP_NEXT}}
-  </section>
-
-  <section class="card">
-    <h2>Recently completed</h2>
-    <ul class="tasklist done-list">
-{{RECENTLY_COMPLETED}}
-    </ul>
-  </section>
-
-  <section class="card contact">
-    <h2>Questions along the way?</h2>
-    <p>{{CONTACT_LABEL}}</p>
-    <ul class="contact-lines">
-      <li><span class="contact-k">Call or text</span> {{CONTACT_PHONE}}</li>
-      <li><span class="contact-k">Email</span> <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></li>
-    </ul>
-    <details>
-      <summary>How often is this page updated?</summary>
-      <p>This page refreshes automatically several times a day, straight from our onboarding workroom — what you see is the live plan, not a copy.</p>
-    </details>
-    <details>
-      <summary>What do the statuses mean?</summary>
-      <p><strong>Complete</strong> — finished and verified. <strong>In progress</strong> — our team is actively working on it. <strong>Scheduled</strong> — booked on the calendar for the date shown.</p>
-    </details>
-    <details>
-      <summary>Can dates shift?</summary>
-      <p>Occasionally — photography, installs, and inspections depend on vendor calendars. If a date that affects you moves, we'll reach out directly; this page always shows the current plan.</p>
-    </details>
-  </section>
-
-  <footer class="foot">
-    <p>Last updated {{LAST_UPDATED}}</p>
-    <p>Prepared for the owner of {{PROPERTY_NAME}} by Mountain Hospitality.</p>
-    <p><a class="signout" href="/api/logout">Sign out</a></p>
-  </footer>
-
-</main>
+<div id="root"></div>
+<script type="application/json" id="journey-data">{{JOURNEY_DATA_JSON}}</script>
 </body>
 </html>
