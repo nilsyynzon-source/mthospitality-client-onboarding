@@ -158,6 +158,27 @@ for (const name of ["login", "change-password", "reset"]) {
   writeFileSync(join(outDir, "index.html"), tpl.replaceAll("{{STYLES}}", styles.trim()));
 }
 
+// Admin index — lists every property for accounts in clients.json's "admins".
+{
+  const adminTpl = readFileSync(join(ROOT, "templates", "admin.html"), "utf8");
+  const rows = clients
+    .map((c) => {
+      const data = loadClientData(c.slug);
+      const badges = [
+        `<span class="badge ${data?.source === "notion" ? "badge-live" : "badge-sample"}">${data?.source === "notion" ? "Live" : "Sample data"}</span>`,
+        c.ownerEmail ? "" : `<span class="badge badge-noowner">No owner set</span>`,
+      ].join("");
+      return `      <li><a href="/${c.slug}-${c.publicSuffix}/">${esc(c.name)}</a><span class="admin-badges">${badges}</span></li>`;
+    })
+    .join("\n");
+  const outDir = join(DIST, "admin");
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(
+    join(outDir, "index.html"),
+    adminTpl.replaceAll("{{STYLES}}", styles.trim()).replaceAll("{{PROPERTY_ROWS}}", rows),
+  );
+}
+
 let built = 0;
 for (const client of clients) {
   const data = loadClientData(client.slug);

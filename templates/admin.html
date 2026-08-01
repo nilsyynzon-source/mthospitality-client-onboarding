@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin — Mountain Hospitality Owner Pages</title>
+<style>
+{{STYLES}}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <header class="hero">
+    <p class="overline">Mountain Hospitality</p>
+    <h1>All Properties</h1>
+    <p class="hero-sub">Admin view — every owner progress page in one place.</p>
+  </header>
+
+  <section class="card">
+    <ul class="admin-list">
+{{PROPERTY_ROWS}}
+    </ul>
+  </section>
+
+  <footer class="foot">
+    <p><a class="signout" href="/api/logout">Sign out</a></p>
+  </footer>
+
+</main>
+</body>
+</html>

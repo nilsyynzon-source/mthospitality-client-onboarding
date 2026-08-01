@@ -187,6 +187,22 @@ details p { font-size: 0.88rem; color: var(--muted); margin-top: 6px; }
 .auth-foot { text-align: center; color: var(--muted); font-size: 0.82rem; margin-top: 16px; }
 .signout { color: var(--muted); }
 
+.admin-list { list-style: none; }
+.admin-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid #f0ead9;
+}
+.admin-list li:last-child { border-bottom: none; }
+.admin-list a { font-weight: 700; color: var(--pine); font-size: 1rem; flex: 1; }
+.admin-badges { display: flex; gap: 6px; }
+.badge { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
+.badge-live { background: var(--done-bg); color: var(--done); }
+.badge-sample { background: #efece3; color: var(--muted); }
+.badge-noowner { background: #f7ead9; color: #8a5320; }
+
 @media (max-width: 480px) {
   .hero { padding: 22px 18px; }
   .hero h1 { font-size: 1.45rem; }

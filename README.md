@@ -19,7 +19,9 @@ GitHub Action (every 6h) ──▶ Vercel deploy hook ──▶ fresh Notion dat
 starter password `123Password`, and the first login forces the owner to choose
 their own password before anything is shown. "Forgot your password?" sends a
 30-minute single-use reset link by email. Each owner can only ever open their
-own property's page.
+own property's page. A separate `admins` list in `clients.json` holds emails
+that can open *every* property's page instead — see
+[Managing properties and owners](#managing-properties-and-owners).
 
 Design guardrails (decided during the onboarding-tracker design work — do not undo):
 
@@ -42,7 +44,7 @@ Design guardrails (decided during the onboarding-tracker design work — do not 
 
 | Path | Purpose |
 | --- | --- |
-| `clients.json` | Client roster: slug, URL suffix, `ownerEmail` (login), Notion project ID, contact block, phase order. |
+| `clients.json` | Client roster: slug, URL suffix, `ownerEmail` (login), Notion project ID, contact block, phase order, plus a top-level `admins` list. |
 | `scripts/fetch-tasks.mjs` | Notion → `data/live/`, owner-safe fields only. Skips cleanly with no token. |
 | `scripts/build.mjs` | Renders reports + login/change-password/reset pages → `dist/`. |
 | `scripts/provision-users.mjs` | Creates missing logins (idempotent — never overwrites a changed password). |
@@ -53,17 +55,78 @@ Design guardrails (decided during the onboarding-tracker design work — do not 
 | `api/` | login / logout / change-password / forgot-password / reset-password. |
 | `.github/workflows/build-deploy.yml` | 6-hourly trigger of the Vercel deploy hook (data refresh). |
 
-## Adding a new property (the duplication flow)
+## Managing properties and owners
+
+Everything below comes down to one idea: **`clients.json` is the single source
+of truth.** Every deploy runs `scripts/provision-users.mjs`, which reads it and
+creates any login that's listed but doesn't exist yet — it never touches a
+login that's already there, so it's always safe to redeploy. There's nothing
+to "connect" beyond editing this one file and letting the next deploy pick it
+up.
+
+### Add a brand-new property
 
 ```bash
 npm run add-client -- --name "Aspen Ridge" --email owner@example.com --start 2026-08-15
 git add -A && git commit -m "Add Aspen Ridge" && git push
 ```
 
-That's it. The deploy builds the new page at `/<slug>-<random>/`, provisions
-the owner's login (their email + `123Password`, change forced at first
-sign-in), and stubs sample data until you paste the Notion project's ID into
-`notionProjectId`. Then send the owner the login link and starter password.
+This appends the client to `clients.json` (with a fresh unguessable URL) and
+stubs sample data so the page renders immediately. The deploy then:
+- builds the new report at `/<slug>-<random>/`,
+- provisions the owner's login: their email + `123Password`, with the password
+  change forced at first sign-in.
+
+Paste the Notion project's page ID into that client's `notionProjectId` once
+it exists, to switch the page from sample data to live tasks.
+
+### Register a real owner on an existing property
+
+If a property was added before its owner's email was known (or the email
+needs to change), edit that client's entry directly:
+
+```jsonc
+// clients.json
+{
+  "slug": "eagles-nest",
+  // ...
+  "ownerEmail": "real.owner@example.com"
+}
+```
+
+Commit and push. The next deploy provisions that login the same way — starter
+password, forced change on first sign-in. If the property already had a
+different `ownerEmail`, the *old* address keeps working (its login record
+isn't deleted) unless you also remove it from KV; in practice just tell the
+owner their new address before changing it, or use `npm run reset-user` (below)
+if you want the old login locked out.
+
+### Add another admin
+
+Admins can open **every** property's page — useful for you/Chris to preview or
+QA a report without needing the owner's credentials. Append an email to the
+top-level `admins` array in `clients.json`:
+
+```jsonc
+{
+  "admins": ["nilsy@mountainhospitality.biz", "chris@mountainhospitality.biz"],
+  ...
+}
+```
+
+Commit and push. Same starter-password + forced-change flow as an owner login;
+after signing in and setting a password, an admin lands on `/admin/`, a page
+listing every property with a link and a badge showing whether it's on live
+Notion data and whether it has an owner registered yet.
+
+### Locked out, or need to reissue the starter password
+
+```bash
+npm run reset-user -- --email someone@example.com
+```
+
+Puts that one login back on `123Password` with the change forced again on
+next sign-in — works for owners and admins alike.
 
 ## Local development
 
@@ -119,7 +182,7 @@ Until then, pages show the bundled sample data — fine for previews, not owners
 
 ## Inviting an owner
 
-1. Add/confirm their `ownerEmail` in `clients.json`, deploy.
+1. Register their `ownerEmail` (see [Managing properties and owners](#managing-properties-and-owners)) and deploy.
 2. Send them the site link (from their Notion page or the welcome email) with:
    *"Sign in with your email and the starter password `123Password` — you'll
    pick your own password right away."*
