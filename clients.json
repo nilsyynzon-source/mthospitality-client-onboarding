@@ -1,0 +1,47 @@
+{
+  "phaseOrder": [
+    "Agreement & Accounts",
+    "Property Setup",
+    "Listing & Photography",
+    "Systems & Guest Experience",
+    "Launch"
+  ],
+  "clients": [
+    {
+      "slug": "eagles-nest",
+      "publicSuffix": "k3v9qt",
+      "name": "Eagle's Nest",
+      "notionProjectId": null,
+      "startDate": "2026-06-08",
+      "contact": {
+        "label": "Your dedicated owner line",
+        "phone": "Quo owner line — number coming with your welcome packet",
+        "email": "owners@mthospitality.com"
+      }
+    },
+    {
+      "slug": "peppermint-falls-ranch",
+      "publicSuffix": "w7d2hn",
+      "name": "Peppermint Falls Ranch",
+      "notionProjectId": null,
+      "startDate": "2026-07-01",
+      "contact": {
+        "label": "Your dedicated owner line",
+        "phone": "Quo owner line — number coming with your welcome packet",
+        "email": "owners@mthospitality.com"
+      }
+    },
+    {
+      "slug": "ponderosa-chalet",
+      "publicSuffix": "m8s4rc",
+      "name": "Ponderosa Chalet",
+      "notionProjectId": null,
+      "startDate": "2026-05-18",
+      "contact": {
+        "label": "Your dedicated owner line",
+        "phone": "Quo owner line — number coming with your welcome packet",
+        "email": "owners@mthospitality.com"
+      }
+    }
+  ]
+}

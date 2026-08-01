@@ -1,0 +1,27 @@
+{
+  "client": "ponderosa-chalet",
+  "generatedAt": "2026-08-01T14:00:00.000Z",
+  "source": "sample",
+  "tasks": [
+    { "title": "Management agreement signed", "phase": "Agreement & Accounts", "ownerStatus": "Complete", "dateScheduled": "2026-05-19" },
+    { "title": "W-9 and payout details collected", "phase": "Agreement & Accounts", "ownerStatus": "Complete", "dateScheduled": "2026-05-21" },
+    { "title": "Owner portal account created", "phase": "Agreement & Accounts", "ownerStatus": "Complete", "dateScheduled": "2026-05-22" },
+    { "title": "Property walkthrough & inspection", "phase": "Property Setup", "ownerStatus": "Complete", "dateScheduled": "2026-05-27" },
+    { "title": "Smart lock installed and tested", "phase": "Property Setup", "ownerStatus": "Complete", "dateScheduled": "2026-06-03" },
+    { "title": "Wi-Fi and utilities verified", "phase": "Property Setup", "ownerStatus": "Complete", "dateScheduled": "2026-06-04" },
+    { "title": "Cleaning team assigned", "phase": "Property Setup", "ownerStatus": "Complete", "dateScheduled": "2026-06-10" },
+    { "title": "Supply & linen baseline stocked", "phase": "Property Setup", "ownerStatus": "Complete", "dateScheduled": "2026-06-13" },
+    { "title": "Professional photography session", "phase": "Listing & Photography", "ownerStatus": "Complete", "dateScheduled": "2026-06-20" },
+    { "title": "Listing copy drafted", "phase": "Listing & Photography", "ownerStatus": "Complete", "dateScheduled": "2026-06-26" },
+    { "title": "Pricing strategy set", "phase": "Listing & Photography", "ownerStatus": "Complete", "dateScheduled": "2026-06-30" },
+    { "title": "Airbnb listing created", "phase": "Listing & Photography", "ownerStatus": "Complete", "dateScheduled": "2026-07-08" },
+    { "title": "Vrbo listing created", "phase": "Listing & Photography", "ownerStatus": "Complete", "dateScheduled": "2026-07-09" },
+    { "title": "Guest messaging automation configured", "phase": "Systems & Guest Experience", "ownerStatus": "Complete", "dateScheduled": "2026-07-16" },
+    { "title": "Digital guidebook published", "phase": "Systems & Guest Experience", "ownerStatus": "Complete", "dateScheduled": "2026-07-20" },
+    { "title": "Noise & occupancy monitoring installed", "phase": "Systems & Guest Experience", "ownerStatus": "In progress", "dateScheduled": "2026-08-04" },
+    { "title": "Cleaning sync connected (Turno)", "phase": "Systems & Guest Experience", "ownerStatus": "Complete", "dateScheduled": "2026-07-24" },
+    { "title": "Test booking walkthrough", "phase": "Launch", "ownerStatus": "In progress", "dateScheduled": "2026-08-06" },
+    { "title": "Calendar opened for bookings", "phase": "Launch", "ownerStatus": "Scheduled", "dateScheduled": "2026-08-10" },
+    { "title": "First-week performance review scheduled", "phase": "Launch", "ownerStatus": "Scheduled", "dateScheduled": "2026-08-17" }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "mthospitality-client-onboarding",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "fetch": "node scripts/fetch-tasks.mjs",
+    "build": "node scripts/build.mjs"
+  }
+}
